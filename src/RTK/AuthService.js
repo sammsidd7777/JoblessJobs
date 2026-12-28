@@ -8,6 +8,7 @@ const API_URL =
   
 export const AuthService = createApi({
   reducerPath: "AuthService",
+  tagTypes: ["Dashboard", "Profile"],
   baseQuery: fetchBaseQuery({
     baseUrl: `${API_URL}`, // ✅ backend base URL
     credentials: "include", // ✅ send and receive cookies
@@ -38,6 +39,7 @@ export const AuthService = createApi({
         url: "users/profile",
         method: "GET",
       }),
+      providesTags: ["Profile"],
     }),
 
     getUserDashboard: builder.query({
@@ -45,6 +47,7 @@ export const AuthService = createApi({
         url: "users/dashboard",
         method: "GET",
       }),
+      providesTags: ["Dashboard"],
     }),
 
 
@@ -61,6 +64,7 @@ export const AuthService = createApi({
         method: "PUT",
         body: data
       }),
+      invalidatesTags: ["Dashboard", "Profile"],
     }),
 
     UploadResume: builder.mutation({
@@ -69,6 +73,7 @@ export const AuthService = createApi({
         method: "post",
         body: formData
       }),
+      invalidatesTags: ["Dashboard", "Profile"],
     }),
 
     UploadProfileImg: builder.mutation({
@@ -77,6 +82,7 @@ export const AuthService = createApi({
         method: "post",
         body: url
       }),
+      invalidatesTags: ["Dashboard", "Profile"],
     }),
 
 
@@ -87,6 +93,7 @@ export const AuthService = createApi({
         method: "post",
         body: data
       }),
+      invalidatesTags: ["Dashboard", "Profile"],
     }),
 
     // 🚪 LOGOUT USER

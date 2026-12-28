@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -9,10 +10,34 @@ import {
   CheckCircle2,
   Clock3,
   Search,
+  Pencil,
+  Save,
+  X,
+  Plus,
+  Sparkles,
 } from "lucide-react";
 
-import { useGetUserDashboardQuery } from "../../RTK/AuthService";
+import {
+  useGetUserDashboardQuery,
+  useUpdateProfileMutation,
+} from "../../RTK/AuthService";
 import Seo from "../../components/common/Seo";
+
+const getMatchBadgeClasses = (pct) => {
+  if (pct >= 70) {
+    return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800";
+  }
+  if (pct >= 40) {
+    return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800";
+  }
+  return "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+};
+
+const getMatchBarColor = (pct) => {
+  if (pct >= 70) return "bg-emerald-500";
+  if (pct >= 40) return "bg-amber-500";
+  return "bg-slate-400";
+};
 
 const Dashboard = () => {
   const {
@@ -21,10 +46,95 @@ const Dashboard = () => {
     isError,
   } = useGetUserDashboardQuery();
 
+  const [updateProfile, { isLoading: isSavingProfile }] =
+    useUpdateProfileMutation();
+
   const dashboardData = userData?.data;
+  const profile = dashboardData?.profile;
 
   const similarJobs = dashboardData?.similarJobs || [];
   const thingsToUpdate = dashboardData?.thingsToUpdate || [];
+
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [nameInput, setNameInput] = useState("");
+  const [phoneInput, setPhoneInput] = useState("");
+  const [bioInput, setBioInput] = useState("");
+  const [skillsInput, setSkillsInput] = useState([]);
+  const [skillDraft, setSkillDraft] = useState("");
+  const [saveMessage, setSaveMessage] = useState(null);
+
+  useEffect(() => {
+    if (profile) {
+      setNameInput(profile.name || "");
+      setPhoneInput(profile.phone || "");
+      setBioInput(profile.bio || "");
+      setSkillsInput(Array.isArray(profile.skills) ? profile.skills : []);
+    }
+  }, [profile]);
+
+  const handleAddSkill = () => {
+    const trimmed = skillDraft.trim();
+    if (!trimmed) return;
+    const exists = skillsInput.some(
+      (s) => s.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (!exists) {
+      setSkillsInput((prev) => [...prev, trimmed]);
+    }
+    setSkillDraft("");
+  };
+
+  const handleRemoveSkill = (skillToRemove) => {
+    setSkillsInput((prev) => prev.filter((s) => s !== skillToRemove));
+  };
+
+  const handleCancelEdit = () => {
+    if (profile) {
+      setNameInput(profile.name || "");
+      setPhoneInput(profile.phone || "");
+      setBioInput(profile.bio || "");
+      setSkillsInput(Array.isArray(profile.skills) ? profile.skills : []);
+    }
+    setSkillDraft("");
+    setSaveMessage(null);
+    setIsEditingProfile(false);
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setSaveMessage(null);
+
+    const pendingSkill = skillDraft.trim();
+    let finalSkills = skillsInput;
+    if (
+      pendingSkill &&
+      !skillsInput.some((s) => s.toLowerCase() === pendingSkill.toLowerCase())
+    ) {
+      finalSkills = [...skillsInput, pendingSkill];
+      setSkillsInput(finalSkills);
+      setSkillDraft("");
+    }
+
+    try {
+      await updateProfile({
+        name: nameInput.trim(),
+        phone: phoneInput.trim(),
+        bio: bioInput.trim(),
+        skills: finalSkills,
+      }).unwrap();
+
+      setSaveMessage({
+        type: "success",
+        text: "Profile updated! Skill selection percentages have been refreshed.",
+      });
+      setIsEditingProfile(false);
+    } catch (err) {
+      setSaveMessage({
+        type: "error",
+        text: err?.data?.message || "Failed to update profile. Please try again.",
+      });
+    }
+  };
 
   // =====================================================
   // LOADING
@@ -88,10 +198,11 @@ const Dashboard = () => {
       description: "Jobs saved",
     },
     {
-      label: "Applications",
+      label: "Applied Jobs",
       value: dashboardData?.totalApplication || 0,
       icon: BriefcaseBusiness,
-      description: "Applications sent",
+      description: "Total jobs applied",
+      to: "/candidate/applications",
     },
   ];
 
@@ -187,8 +298,12 @@ const Dashboard = () => {
           {/* ACTION BUTTONS */}
 
           <div className="grid grid-cols-2 gap-3 sm:flex">
-            <Link
-              to="/candidate/profile"
+            <button
+              type="button"
+              onClick={() => {
+                setSaveMessage(null);
+                setIsEditingProfile((prev) => !prev);
+              }}
               className="
                 inline-flex
                 items-center
@@ -215,10 +330,10 @@ const Dashboard = () => {
                 dark:hover:bg-slate-800
               "
             >
-              <UserRound size={16} />
+              <Pencil size={16} />
 
-              <span>Edit Profile</span>
-            </Link>
+              <span>{isEditingProfile ? "Close Editor" : "Edit Profile"}</span>
+            </button>
 
             <Link
               to="/candidate/resume"
@@ -259,27 +374,8 @@ const Dashboard = () => {
       <section className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {stats.map((item) => {
           const Icon = item.icon;
-
-          return (
-            <div
-              key={item.label}
-              className="
-                group
-                rounded-2xl
-                border
-                border-slate-200
-                bg-white
-                p-4
-                shadow-sm
-                transition-all
-                duration-300
-                hover:-translate-y-1
-                hover:shadow-md
-                sm:p-5
-                dark:border-slate-800
-                dark:bg-slate-900
-              "
-            >
+          const cardContent = (
+            <>
               <div className="flex items-start justify-between gap-3">
                 <div
                   className="
@@ -314,9 +410,238 @@ const Dashboard = () => {
               <p className="mt-1 text-[11px] text-slate-400 sm:text-xs">
                 {item.description}
               </p>
+            </>
+          );
+
+          const cardClasses = `
+            group
+            block
+            rounded-2xl
+            border
+            border-slate-200
+            bg-white
+            p-4
+            shadow-sm
+            transition-all
+            duration-300
+            hover:-translate-y-1
+            hover:shadow-md
+            sm:p-5
+            dark:border-slate-800
+            dark:bg-slate-900
+          `;
+
+          return item.to ? (
+            <Link key={item.label} to={item.to} className={cardClasses}>
+              {cardContent}
+            </Link>
+          ) : (
+            <div key={item.label} className={cardClasses}>
+              {cardContent}
             </div>
           );
         })}
+      </section>
+
+      {/* =====================================================
+          EDITABLE PROFILE SECTION
+      ====================================================== */}
+
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              My Profile & Skills
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+              Edit your details and skills to calculate your selection percentage for jobs.
+            </p>
+          </div>
+
+          {!isEditingProfile && (
+            <button
+              type="button"
+              onClick={() => {
+                setSaveMessage(null);
+                setIsEditingProfile(true);
+              }}
+              className="inline-flex items-center gap-2 self-start rounded-xl bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-600 transition hover:bg-blue-100 sm:text-sm dark:bg-blue-950/40 dark:text-blue-400 dark:hover:bg-blue-950/70"
+            >
+              <Pencil size={15} />
+              <span>Edit Profile</span>
+            </button>
+          )}
+        </div>
+
+        {saveMessage && (
+          <div
+            className={`mt-4 rounded-xl border px-4 py-3 text-xs font-medium sm:text-sm ${
+              saveMessage.type === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                : "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+            }`}
+          >
+            {saveMessage.text}
+          </div>
+        )}
+
+        {isEditingProfile ? (
+          <form onSubmit={handleSaveProfile} className="mt-5 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  placeholder="Enter your name"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Phone Number
+                </label>
+                <input
+                  type="text"
+                  value={phoneInput}
+                  onChange={(e) => setPhoneInput(e.target.value)}
+                  placeholder="e.g. +91 9876543210"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Bio / Summary
+              </label>
+              <textarea
+                rows={3}
+                value={bioInput}
+                onChange={(e) => setBioInput(e.target.value)}
+                placeholder="Write a short summary about your experience and career goals..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Your Skills
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={skillDraft}
+                  onChange={(e) => setSkillDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === ",") {
+                      e.preventDefault();
+                      handleAddSkill();
+                    }
+                  }}
+                  placeholder="Type a skill (e.g. React, Node.js, Python) and press Enter"
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddSkill}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700"
+                >
+                  <Plus size={15} />
+                  <span>Add</span>
+                </button>
+              </div>
+
+              {skillsInput.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {skillsInput.map((skill) => (
+                    <span
+                      key={skill}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                    >
+                      {skill}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSkill(skill)}
+                        aria-label={`Remove ${skill}`}
+                        className="rounded p-0.5 text-blue-500 transition hover:bg-blue-100 hover:text-blue-800 dark:hover:bg-blue-900"
+                      >
+                        <X size={13} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 sm:text-sm dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingProfile}
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60 sm:text-sm"
+              >
+                <Save size={15} />
+                <span>{isSavingProfile ? "Saving..." : "Save Changes"}</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3 dark:border-slate-800">
+            <div>
+              <p className="text-xs font-medium text-slate-400">Name & Email</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                {profile?.name || dashboardData?.userName || "Not set"}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {profile?.email || "—"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs font-medium text-slate-400">Phone & Bio</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                {profile?.phone || "No phone added"}
+              </p>
+              <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                {profile?.bio || "No bio added yet."}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs font-medium text-slate-400">
+                Skills ({profile?.skills?.length || 0})
+              </p>
+              {profile?.skills?.length > 0 ? (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {profile.skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                  Add your skills to see job selection percentages.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* =====================================================
@@ -589,6 +914,55 @@ const Dashboard = () => {
                         </span>
                       )}
                     </div>
+
+                    {/* SKILL SELECTION PERCENTAGE */}
+
+                    <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          <Sparkles size={13} className="text-blue-500" />
+                          Selection Chance (Skills Match)
+                        </span>
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${getMatchBadgeClasses(
+                            job.selectionPercentage || 0
+                          )}`}
+                        >
+                          {job.selectionPercentage || 0}%
+                        </span>
+                      </div>
+
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${getMatchBarColor(
+                            job.selectionPercentage || 0
+                          )}`}
+                          style={{ width: `${job.selectionPercentage || 0}%` }}
+                        />
+                      </div>
+
+                      {(job.matchedSkills?.length > 0 ||
+                        job.missingSkills?.length > 0) && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {job.matchedSkills?.map((skill) => (
+                            <span
+                              key={`match-${skill}`}
+                              className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            >
+                              ✓ {skill}
+                            </span>
+                          ))}
+                          {job.missingSkills?.map((skill) => (
+                            <span
+                              key={`miss-${skill}`}
+                              className="rounded-md bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                            >
+                              + {skill}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* VIEW JOB */}
@@ -721,7 +1095,7 @@ const Dashboard = () => {
               )}
 
               <Link
-                to="/candidate/profile"
+                to="/candidate/complete-profile"
                 className="
                   mt-5
                   inline-flex
@@ -740,7 +1114,7 @@ const Dashboard = () => {
                   hover:bg-blue-50
                 "
               >
-                Update Profile
+                Complete Profile (100%)
 
                 <ArrowRight size={15} />
               </Link>

@@ -81,6 +81,10 @@ const Profile = lazy(
   () => import("../pages/candidate/Profile")
 );
 
+const CompleteProfile = lazy(
+  () => import("../pages/candidate/CompleteProfile")
+);
+
 // =====================================================
 // ADMIN
 // =====================================================
@@ -371,6 +375,12 @@ const router = createBrowserRouter([
       {
         path: "profile",
         element: Loadable(Profile),
+      },
+
+      // Complete Profile
+      {
+        path: "complete-profile",
+        element: Loadable(CompleteProfile),
       },
 
       // Candidate 404

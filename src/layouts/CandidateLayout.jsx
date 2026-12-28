@@ -16,6 +16,8 @@ import {
   ChevronRight,
   Search,
   Sparkles,
+  LayoutDashboard,
+  ClipboardCheck,
 } from "lucide-react";
 
 import {
@@ -29,6 +31,18 @@ import { logout } from "../redux/authSlice";
 import Loader from "../helper/Loader ";
 
 const navigationItems = [
+  {
+    name: "Dashboard",
+    subtitle: "Overview & skill match",
+    path: "/candidate/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Complete Profile",
+    subtitle: "Finish 100% profile setup",
+    path: "/candidate/complete-profile",
+    icon: ClipboardCheck,
+  },
   {
     name: "My Career",
     subtitle: "Manage your profile",
